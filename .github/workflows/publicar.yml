@@ -1,0 +1,70 @@
+# IPX-S-SGE: publica uma versão a partir de um ramo publicar-vX.Y.Z. 16/12/2026.
+# O ramo traz a pasta publicar/ com o .ipxu, o atualizacao.json, as notas (notas.md) e o instalador em partes
+# (IPX-S-SGE_Instalador_X.Y.Z.exe.parte_00, _01...), porque o GitHub não aceita arquivo acima de 100 MB num envio.
+# A release só é criada se tudo conferir com a chave de produção. A tag aponta para o main (os arquivos grandes não
+# ficam no histórico) e o ramo é apagado no fim.
+name: Publicar versão
+
+on:
+  push:
+    branches: ["publicar-v*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Versão do ramo
+        id: v
+        run: |
+          V="${GITHUB_REF_NAME#publicar-v}"
+          echo "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "::error::ramo fora do padrão: $GITHUB_REF_NAME"; exit 1; }
+          echo "versao=$V" >> "$GITHUB_OUTPUT"
+
+      - name: Juntar o instalador
+        run: |
+          cd publicar
+          V="${{ steps.v.outputs.versao }}"
+          if ls "IPX-S-SGE_Instalador_$V.exe.parte_"* >/dev/null 2>&1; then
+            cat "IPX-S-SGE_Instalador_$V.exe.parte_"* > "IPX-S-SGE_Instalador_$V.exe"
+            rm "IPX-S-SGE_Instalador_$V.exe.parte_"*
+          fi
+          ls -la
+
+      - name: Conferir assinatura e arquivos
+        run: node .github/scripts/verificar.mjs publicar "${{ steps.v.outputs.versao }}"
+
+      - name: Criar a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.v.outputs.versao }}"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "::error::a release v$V já existe; nada foi trocado"; exit 1; fi
+          NOTAS=publicar/notas.md; [ -f "$NOTAS" ] || { echo "IPX-S-SGE $V" > /tmp/notas.md; NOTAS=/tmp/notas.md; }
+          ARQS=$(ls publicar/*.ipxu publicar/atualizacao.json publicar/*.exe 2>/dev/null)
+          gh release create "v$V" $ARQS --target main --title "IPX-S-SGE $V" --notes-file "$NOTAS" --latest
+
+      - name: Conferir o endereço que os servidores consultam
+        run: |
+          V="${{ steps.v.outputs.versao }}"
+          sleep 10
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/atualizacao.json" -o /tmp/lista.json
+          node -e 'const l=require("/tmp/lista.json"); if (l.pacotes[0].dados.versao!==process.argv[1]) { console.error("::error::latest não aponta para "+process.argv[1]); process.exit(1);} console.log("latest/download/atualizacao.json = "+process.argv[1]);' "$V"
+
+      - name: Apagar o ramo de publicação
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${GITHUB_REF_NAME}"
