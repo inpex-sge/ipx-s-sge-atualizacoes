@@ -81,8 +81,9 @@ jobs:
       - name: Conferir o endereço que os servidores consultam
         run: |
           V="${{ steps.v.outputs.versao }}"
-          sleep 10
-          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/atualizacao.json" -o /tmp/lista.json
+          # 18/12/2026: o endereço "latest" demora a apontar para a release nova; tenta por até 2 minutos
+          for i in 1 2 3 4 5 6 7 8; do sleep 15; curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/atualizacao.json" -o /tmp/lista.json \
+            && node -e 'process.exit(require("/tmp/lista.json").pacotes[0].dados.versao===process.argv[1]?0:1)' "$V" && break; done
           node -e 'const l=require("/tmp/lista.json"); if (l.pacotes[0].dados.versao!==process.argv[1]) { console.error("::error::latest não aponta para "+process.argv[1]); process.exit(1);} console.log("latest/download/atualizacao.json = "+process.argv[1]);' "$V"
 
       - name: Apagar o ramo de publicação
