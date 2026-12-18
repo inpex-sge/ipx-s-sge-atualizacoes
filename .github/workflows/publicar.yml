@@ -1,4 +1,4 @@
-# IPX-S-SGE: publica uma versão a partir de um ramo publicar-vX.Y.Z. 16/12/2026.
+# IPX-S-SGE: publica uma versão a partir de um ramo publicar-vX.Y.Z. 16/12/2026. 18/12/2026: assina aqui com os segredos.
 # O ramo traz a pasta publicar/ com o .ipxu, o atualizacao.json, as notas (notas.md) e o instalador em partes
 # (IPX-S-SGE_Instalador_X.Y.Z.exe.parte_00, _01...), porque o GitHub não aceita arquivo acima de 100 MB num envio.
 # A release só é criada se tudo conferir com a chave de produção. A tag aponta para o main (os arquivos grandes não
@@ -42,6 +42,28 @@ jobs:
             rm "IPX-S-SGE_Instalador_$V.exe.parte_"*
           fi
           ls -la
+
+      # 18/12/2026 (Matheus): a assinatura de produção passou a ser feita aqui. A chave e a senha ficam nos segredos do repositório
+      # (ATUALIZACAO_CHAVE com o conteúdo do .pem e ATUALIZACAO_SENHA), cadastrados pelo Matheus; ninguém lê o segredo depois de gravado.
+      # Pacote que já chega com a assinatura de produção (assinado no PC, como antes) passa direto.
+      - name: Assinar com a chave de produção
+        env:
+          CHAVE: ${{ secrets.ATUALIZACAO_CHAVE }}
+          IPX_ATUALIZACAO_SENHA: ${{ secrets.ATUALIZACAO_SENHA }}
+        run: |
+          V="${{ steps.v.outputs.versao }}"
+          if node .github/scripts/verificar.mjs publicar "$V" >/dev/null 2>&1; then echo "já vem com a assinatura de produção"; exit 0; fi
+          [ -n "$CHAVE" ] || { echo "::error::falta o segredo ATUALIZACAO_CHAVE (ou assine no PC com o Assinar_Atualizacao_IPX-S-SGE.bat)"; exit 1; }
+          [ -n "$IPX_ATUALIZACAO_SENHA" ] || { echo "::error::falta o segredo ATUALIZACAO_SENHA"; exit 1; }
+          K="$RUNNER_TEMP/chave.pem"; umask 077; printf '%s\n' "$CHAVE" > "$K"
+          mkdir -p "$RUNNER_TEMP/assinado"
+          # a lista nova mantém os pacotes já publicados (a da release mais recente)
+          curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/atualizacao.json" -o "$RUNNER_TEMP/assinado/atualizacao.json" || true
+          ARQ=$(ls publicar/*.ipxu | head -1)
+          if node .github/scripts/assinar.mjs "$ARQ" --chave "$K" --saida "$RUNNER_TEMP/assinado"; then RC=0; else RC=$?; fi
+          rm -f "$K"
+          [ $RC -eq 0 ] || exit $RC
+          cp "$RUNNER_TEMP/assinado/$(basename "$ARQ")" "$ARQ"; cp "$RUNNER_TEMP/assinado/atualizacao.json" publicar/atualizacao.json
 
       - name: Conferir assinatura e arquivos
         run: node .github/scripts/verificar.mjs publicar "${{ steps.v.outputs.versao }}"
