@@ -8,8 +8,8 @@
     "produto": "ipx-s-sge",
     "versao": "2.25.1",
     "de": "2.25.0",
-    "publicada": "2026-12-23",
-    "arquivo": "IPX-S-SGE_2.25.0_2.25.1.ipxu",
+    "publicada": "2026-12-24",
+    "arquivo": "https://github.com/inpex-sge/ipx-s-sge-atualizacoes/releases/download/v2.25.1/IPX-S-SGE_2.25.0_2.25.1.ipxu",
     "conteudo": {
      "tamanho": 9337143,
      "sha256": "c5f3a4502197f073bdb713b6d769cf5153dc2f3438aa1d38134854c2e381f56d"
@@ -1296,12 +1296,12 @@
      ]
     ],
     "instalador": {
-     "arquivo": "IPX-S-SGE_Instalador_2.25.1.exe",
+     "arquivo": "https://github.com/inpex-sge/ipx-s-sge-atualizacoes/releases/download/v2.25.1/IPX-S-SGE_Instalador_2.25.1.exe",
      "tamanho": 340702834,
      "sha256": "e5e6e4dc26ca5dd0ca2d6f03465e1ab4cdecc8006ed70b38216a91317238dc64"
     }
    },
-   "assinatura": "NzcPDe4ZhzwwIlbS0Q5TNQ3IHYUM7d95DCErYDYInOsWSSkXB0ZhkHPUu636TsMKW6oTZvyc//bdFJRh66XYCQ=="
+   "assinatura": "7Wl1gr/TNmx7rIE73cWyv6HX6XslcDAWl6LbycyhVokMhHjAlP7Z3IdekUwA8sueA5qVj5eq8jFtLBQmYL+2BA=="
   }
  ]
 }
